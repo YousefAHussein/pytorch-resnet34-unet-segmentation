@@ -1,0 +1,7 @@
+*.pth
+*.tar
+VOCdevkit/
+kaggle_out/
+kaggle.json
+access_token
+__pycache__/
