@@ -54,9 +54,6 @@ Grad-CAM heatmaps targeting `model.dec1.double_conv[-2]` for detected foreground
 ### Car
 ![Grad-CAM - Car](assets/gradcam/image_06_car.png)
 
-### Motorbike
-![Grad-CAM - Motorbike](assets/gradcam/image_04_motorbike.png)
-
 ## How to Run
 
 ### Option 1: Kaggle (Headless T4 GPU)
