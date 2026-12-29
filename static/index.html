@@ -980,9 +980,14 @@
       splitEnabled: false,
       splitRatio: 0.5,
       origPixels: null,
+      mask512Canvas: document.createElement('canvas'),
       maskFullCanvas: document.createElement('canvas'),
       overlayFullCanvas: document.createElement('canvas'),
       origFullCanvas: document.createElement('canvas'),
+      maskW: 512,
+      maskH: 512,
+      mask512: null,
+      conf512: null,
       maskOrig: null,
       confOrig: null,
       camClass: 'person',
@@ -1040,6 +1045,15 @@
       } catch (err) {
         $('topbarMeta').textContent = 'Backend unreachable';
       }
+    }
+
+    function decodeBase64ToUint8Array(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      return bytes;
     }
 
     function decodeBase64ImageToGray(b64) {
@@ -1139,28 +1153,54 @@
     }
 
     function renderSegmentationViews() {
-      if (!state.origPixels || !state.maskOrig || !state.confOrig) return;
+      if (!state.origPixels || !state.mask512 || !state.conf512 || !state.maskOrig || !state.confOrig) return;
 
       const w = state.width;
       const h = state.height;
+      const maskW = state.maskW;
+      const maskH = state.maskH;
       const total = w * h;
+      const total512 = maskW * maskH;
       const alpha = state.opacity;
       const invAlpha = 1 - alpha;
       const confThreshU8 = Math.round(state.confThreshold * 255);
       const dim = state.dimBg;
       const vis = state.visible;
       const orig = state.origPixels;
+      const mask512 = state.mask512;
+      const conf512 = state.conf512;
       const mask = state.maskOrig;
       const conf = state.confOrig;
 
-      syncCanvasSize(state.maskFullCanvas, w, h);
-      syncCanvasSize(state.overlayFullCanvas, w, h);
+      // Render colored mask directly from exact Uint8Array into offscreen 512x512 ImageData
+      syncCanvasSize(state.mask512Canvas, maskW, maskH);
+      const m512Ctx = state.mask512Canvas.getContext('2d');
+      const m512Img = m512Ctx.createImageData(maskW, maskH);
+      const m512d = m512Img.data;
+      for (let i = 0, p = 0; i < total512; i++, p += 4) {
+        let cls = mask512[i];
+        if (cls > 0 && confThreshU8 > 0 && conf512[i] < confThreshU8) {
+          cls = 0;
+        }
+        const drawCls = (cls > 0 && vis[cls]) ? cls : 0;
+        const c = CLASS_RGB[drawCls];
+        m512d[p]     = c[0];
+        m512d[p + 1] = c[1];
+        m512d[p + 2] = c[2];
+        m512d[p + 3] = 255;
+      }
+      m512Ctx.putImageData(m512Img, 0, 0);
 
+      // Blit 512x512 mask to full-resolution mask canvas using nearest-neighbor
+      syncCanvasSize(state.maskFullCanvas, w, h);
       const mCtx = state.maskFullCanvas.getContext('2d');
+      mCtx.imageSmoothingEnabled = false;
+      mCtx.drawImage(state.mask512Canvas, 0, 0, w, h);
+
+      // Render overlay directly from exact nearest-neighbor Uint8Array values
+      syncCanvasSize(state.overlayFullCanvas, w, h);
       const oCtx = state.overlayFullCanvas.getContext('2d');
-      const mImg = mCtx.createImageData(w, h);
       const oImg = oCtx.createImageData(w, h);
-      const md = mImg.data;
       const od = oImg.data;
 
       const counts = [0, 0, 0, 0];
@@ -1174,10 +1214,6 @@
 
         const drawCls = (cls > 0 && vis[cls]) ? cls : 0;
         const c = CLASS_RGB[drawCls];
-        md[p]     = c[0];
-        md[p + 1] = c[1];
-        md[p + 2] = c[2];
-        md[p + 3] = 255;
 
         if (drawCls > 0) {
           od[p]     = orig[p] * invAlpha + c[0] * alpha;
@@ -1195,7 +1231,6 @@
         od[p + 3] = 255;
       }
 
-      mCtx.putImageData(mImg, 0, 0);
       oCtx.putImageData(oImg, 0, 0);
 
       // Update visible Overlay canvas (with optional split handle)
@@ -1214,10 +1249,12 @@
       }
       $('splitHandle').style.left = `${state.splitRatio * 100}%`;
 
-      // Update Mask tab
+      // Update Mask tab (nearest-neighbor from exact 512x512 mask canvas)
       const mkCanvas = $('maskCanvas');
       syncCanvasSize(mkCanvas, w, h);
-      mkCanvas.getContext('2d').drawImage(state.maskFullCanvas, 0, 0);
+      const mkCtx = mkCanvas.getContext('2d');
+      mkCtx.imageSmoothingEnabled = false;
+      mkCtx.drawImage(state.mask512Canvas, 0, 0, w, h);
 
       // Update Triple View tab
       const tOrig = $('tripleOrigCanvas');
@@ -1227,7 +1264,9 @@
       syncCanvasSize(tMask, w, h);
       syncCanvasSize(tOv, w, h);
       tOrig.getContext('2d').drawImage(state.origFullCanvas, 0, 0);
-      tMask.getContext('2d').drawImage(state.maskFullCanvas, 0, 0);
+      const tMaskCtx = tMask.getContext('2d');
+      tMaskCtx.imageSmoothingEnabled = false;
+      tMaskCtx.drawImage(state.mask512Canvas, 0, 0, w, h);
       tOv.getContext('2d').drawImage(state.overlayFullCanvas, 0, 0);
 
       // Update live Class Coverage bars
@@ -1364,13 +1403,21 @@
           throw new Error(data.detail || 'Segmentation failed.');
         }
 
-        const [maskGray, confGray] = await Promise.all([
-          decodeBase64ImageToGray(data.mask_b64),
-          decodeBase64ImageToGray(data.conf_b64),
-        ]);
+        const maskW = data.mask_w || data.model_size || 512;
+        const maskH = data.mask_h || data.model_size || 512;
+        const expectedLen = maskW * maskH;
+        const mask512 = decodeBase64ToUint8Array(data.class_ids_b64);
+        const conf512 = decodeBase64ToUint8Array(data.confidences_b64);
+        if (mask512.length !== expectedLen || conf512.length !== expectedLen) {
+          throw new Error(`Unexpected mask payload size (expected ${expectedLen} bytes).`);
+        }
 
-        state.maskOrig = resizeGrayNearest(maskGray.data, maskGray.width, maskGray.height, state.width, state.height);
-        state.confOrig = resizeGrayNearest(confGray.data, confGray.width, confGray.height, state.width, state.height);
+        state.maskW = maskW;
+        state.maskH = maskH;
+        state.mask512 = mask512;
+        state.conf512 = conf512;
+        state.maskOrig = resizeGrayNearest(mask512, maskW, maskH, state.width, state.height);
+        state.confOrig = resizeGrayNearest(conf512, maskW, maskH, state.width, state.height);
         state.inferenceMs = data.inference_ms;
         state.device = data.device || state.device;
 

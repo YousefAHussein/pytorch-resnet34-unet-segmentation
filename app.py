@@ -30,6 +30,11 @@ _bundle: Optional[ModelBundle] = None
 _load_error: Optional[str] = None
 
 
+def _raw_u8_b64(array_u8: np.ndarray) -> str:
+    arr = np.ascontiguousarray(array_u8, dtype=np.uint8)
+    return base64.b64encode(arr.tobytes()).decode("ascii")
+
+
 def _png_b64(array_u8: np.ndarray) -> str:
     buf = io.BytesIO()
     Image.fromarray(array_u8, mode="L").save(buf, format="PNG")
@@ -119,17 +124,24 @@ async def segment(file: UploadFile = File(...)) -> JSONResponse:
         for cid in FOREGROUND_CLASS_IDS
     ]
 
-    conf_u8 = np.clip(np.round(np.max(result.probs_512, axis=0) * 255.0), 0, 255).astype(np.uint8)
+    mask_u8 = np.ascontiguousarray(result.mask_512, dtype=np.uint8)
+    mask_h, mask_w = mask_u8.shape
+    conf_u8 = np.ascontiguousarray(
+        np.clip(np.round(np.max(result.probs_512, axis=0) * 255.0), 0, 255),
+        dtype=np.uint8,
+    )
     return JSONResponse(
         {
             "inference_ms": round(result.inference_ms, 1),
             "width": orig_w,
             "height": orig_h,
             "model_size": INPUT_SIZE,
+            "mask_w": int(mask_w),
+            "mask_h": int(mask_h),
             "device": str(result.device_used).upper(),
             "classes": classes,
-            "mask_b64": _png_b64(result.mask_512.astype(np.uint8)),
-            "conf_b64": _png_b64(conf_u8),
+            "class_ids_b64": _raw_u8_b64(mask_u8),
+            "confidences_b64": _raw_u8_b64(conf_u8),
         }
     )
 
