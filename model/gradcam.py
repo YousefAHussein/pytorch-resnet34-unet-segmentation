@@ -51,6 +51,17 @@ def _blend_cam(image_rgb: np.ndarray, heatmap: np.ndarray, alpha: float = 0.48) 
     return np.clip(blended, 0, 255).astype(np.uint8)
 
 
+def blend_gradcam_overlay(
+    original_image: Image.Image,
+    heatmap_original: np.ndarray,
+    alpha: float = 0.48,
+) -> Image.Image:
+    """Re-blend a cached [0, 1] Grad-CAM heatmap onto ``original_image`` without recomputing."""
+    rgb_np = np.array(original_image.convert("RGB"))
+    overlay_np = _blend_cam(rgb_np, heatmap_original, alpha=alpha)
+    return Image.fromarray(overlay_np, mode="RGB")
+
+
 def _set_relu_inplace(model: nn.Module, inplace: bool) -> list[tuple[nn.ReLU, bool]]:
     """Temporarily toggle ReLU ``inplace`` flags so backward hooks stay safe."""
     prev: list[tuple[nn.ReLU, bool]] = []

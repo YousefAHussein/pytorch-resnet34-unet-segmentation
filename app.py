@@ -19,7 +19,7 @@ from model.architecture import (
     FOREGROUND_CLASS_IDS,
     INPUT_SIZE,
 )
-from model.gradcam import GradCAMError, generate_gradcam
+from model.gradcam import GradCAMError, blend_gradcam_overlay, generate_gradcam
 from model.inference import (
     CheckpointLoadError,
     InferenceResult,
@@ -627,7 +627,7 @@ def main() -> None:
             )
     else:
         # Controls bar
-        ctrl1, ctrl2, ctrl3, ctrl4 = st.columns([1.3, 1.0, 1.0, 1.0], gap="medium")
+        ctrl1, ctrl2, ctrl3, ctrl4 = st.columns([1.35, 1.0, 1.0, 0.7], gap="medium", vertical_alignment="center")
         with ctrl1:
             view_mode = st.radio(
                 "Visualization Mode",
@@ -652,15 +652,11 @@ def main() -> None:
                 help="Pixels predicted as foreground with winning probability below this threshold fall back to Background.",
             )
         with ctrl4:
-            opt_a, opt_b = st.columns(2, gap="small")
-            with opt_a:
-                dim_background = st.toggle(
-                    "Dim BG",
-                    value=False,
-                    help="Darkens background pixels in the Overlay view so detected subjects stand out.",
-                )
-            with opt_b:
-                highlight_contours = st.toggle("Contours", value=True)
+            dim_background = st.toggle(
+                "Dim BG",
+                value=False,
+                help="Darkens background pixels in the Overlay view so detected subjects stand out.",
+            )
 
         active_mask_512 = apply_confidence_threshold(
             inference_result.probs_512,
@@ -679,7 +675,6 @@ def main() -> None:
         mask_image = mask_to_color(
             active_mask_original,
             visible_classes=visible_classes,
-            highlight_contours=highlight_contours,
         )
         overlay_image = create_overlay(
             uploaded_image,
@@ -687,7 +682,6 @@ def main() -> None:
             alpha=overlay_opacity,
             visible_classes=visible_classes,
             dim_background=dim_background,
-            highlight_contours=highlight_contours,
         )
 
         if view_mode == "Triple View":
@@ -787,10 +781,7 @@ def main() -> None:
                     value=0.48,
                     step=0.03,
                 )
-                run_cam_clicked = st.button(
-                    f"Generate Grad-CAM ({selected_cls_name})",
-                    use_container_width=True,
-                )
+                cam_status_slot = st.empty()
             with cam_info:
                 st.markdown(
                     """
@@ -809,38 +800,59 @@ def main() -> None:
                     unsafe_allow_html=True,
                 )
 
-            gradcam_cache: dict[tuple[int, float], object] = st.session_state.setdefault("gradcam_cache", {})
-            cache_key = (selected_cls_id, round(cam_alpha, 2))
+            image_id = st.session_state.get("active_image_sig", "")
+            gradcam_cache: dict[tuple[str, int], object] = st.session_state.setdefault("gradcam_cache", {})
+            cache_key = (image_id, selected_cls_id)
 
-            if run_cam_clicked:
-                with st.spinner(f"Computing real Grad-CAM gradients for {selected_cls_name}..."):
-                    try:
-                        cam_res = generate_gradcam(
-                            model=bundle.model,
-                            device=bundle.device,
-                            input_tensor_cpu=inference_result.input_tensor,
-                            pred_mask_512=active_mask_512,
-                            original_image=uploaded_image,
-                            class_id=selected_cls_id,
-                            alpha=cam_alpha,
-                        )
-                        gradcam_cache[cache_key] = cam_res
-                        st.session_state["last_cam_key"] = cache_key
-                    except GradCAMError as exc:
-                        st.warning(str(exc))
+            cam_warning: Optional[str] = None
+            if cache_key not in gradcam_cache:
+                with cam_status_slot.container():
+                    with st.spinner(f"Computing Grad-CAM for {selected_cls_name}..."):
+                        try:
+                            cam_res = generate_gradcam(
+                                model=bundle.model,
+                                device=bundle.device,
+                                input_tensor_cpu=inference_result.input_tensor,
+                                pred_mask_512=active_mask_512,
+                                original_image=uploaded_image,
+                                class_id=selected_cls_id,
+                                alpha=cam_alpha,
+                            )
+                            gradcam_cache[cache_key] = cam_res
+                            st.session_state["last_cam_key"] = cache_key
+                        except GradCAMError as exc:
+                            cam_warning = str(exc)
+            else:
+                st.session_state["last_cam_key"] = cache_key
 
+            if cam_warning is not None:
+                cam_status_slot.warning(cam_warning)
+
+            # Keep the display container mounted so switching classes never collapses page height.
             active_cam = gradcam_cache.get(cache_key)
-            if active_cam is not None:
-                g_left, g_right = st.columns(2, gap="medium")
-                with g_left:
-                    st.markdown('<div class="panel-label">Original Image</div>', unsafe_allow_html=True)
-                    st.image(uploaded_image, use_container_width=True)
-                with g_right:
-                    st.markdown(
-                        f'<div class="panel-label">Grad-CAM Heatmap — {active_cam.class_name}</div>',
-                        unsafe_allow_html=True,
+            if active_cam is None:
+                last_key = st.session_state.get("last_cam_key")
+                if last_key is not None and last_key[0] == image_id:
+                    active_cam = gradcam_cache.get(last_key)
+
+            cam_display = st.container()
+            with cam_display:
+                if active_cam is not None:
+                    blended_overlay = blend_gradcam_overlay(
+                        uploaded_image,
+                        active_cam.heatmap_original,
+                        alpha=cam_alpha,
                     )
-                    st.image(active_cam.overlay_image, use_container_width=True)
+                    g_left, g_right = st.columns(2, gap="medium")
+                    with g_left:
+                        st.markdown('<div class="panel-label">Original Image</div>', unsafe_allow_html=True)
+                        st.image(uploaded_image, use_container_width=True)
+                    with g_right:
+                        st.markdown(
+                            f'<div class="panel-label">Grad-CAM Heatmap — {active_cam.class_name}</div>',
+                            unsafe_allow_html=True,
+                        )
+                        st.image(blended_overlay, use_container_width=True)
 
 if __name__ == "__main__":
     main()

@@ -28,7 +28,6 @@ def filter_mask_classes(mask: np.ndarray, visible_classes: Iterable[int]) -> np.
 def mask_to_color(
     mask: np.ndarray,
     visible_classes: Iterable[int] | None = None,
-    highlight_contours: bool = False,
 ) -> Image.Image:
     """Convert an integer class mask ``(H, W)`` into an RGB PIL Image."""
     if visible_classes is not None:
@@ -44,35 +43,7 @@ def mask_to_color(
         if np.any(cls_region):
             rgb[cls_region] = CLASS_COLORS[cls_id]
 
-    if highlight_contours:
-        _draw_fast_contours(rgb, active_mask)
-
     return Image.fromarray(rgb, mode="RGB")
-
-
-def _draw_fast_contours(rgb: np.ndarray, mask: np.ndarray) -> None:
-    """Highlight foreground object boundaries with resolution-scaled thickness."""
-    h, w = mask.shape
-    edges = np.zeros((h, w), dtype=bool)
-    edges[:-1, :] |= mask[:-1, :] != mask[1:, :]
-    edges[1:, :] |= mask[1:, :] != mask[:-1, :]
-    edges[:, :-1] |= mask[:, :-1] != mask[:, 1:]
-    edges[:, 1:] |= mask[:, 1:] != mask[:, :-1]
-    fg_edges = edges & (mask > 0)
-    if not np.any(fg_edges):
-        return
-
-    thickness = min(8, max(2, round(min(h, w) / 250)))
-    radius = max(1, thickness // 2)
-    dilated = fg_edges
-    for _ in range(radius):
-        next_mask = dilated.copy()
-        next_mask[:-1, :] |= dilated[1:, :]
-        next_mask[1:, :] |= dilated[:-1, :]
-        next_mask[:, :-1] |= dilated[:, 1:]
-        next_mask[:, 1:] |= dilated[:, :-1]
-        dilated = next_mask
-    rgb[dilated] = (248, 250, 252)
 
 
 def create_overlay(
@@ -81,7 +52,6 @@ def create_overlay(
     alpha: float = 0.50,
     visible_classes: Iterable[int] | None = None,
     dim_background: bool = False,
-    highlight_contours: bool = True,
 ) -> Image.Image:
     """Blend predicted segmentation colors over the original RGB image.
 
@@ -94,10 +64,7 @@ def create_overlay(
     else:
         active_mask = mask
 
-    color_arr = np.array(
-        mask_to_color(active_mask, highlight_contours=False),
-        dtype=np.float32,
-    )
+    color_arr = np.array(mask_to_color(active_mask), dtype=np.float32)
 
     out = rgb_img.copy()
     if dim_background:
@@ -110,9 +77,6 @@ def create_overlay(
         out[fg_region] = (1.0 - alpha_clamped) * out[fg_region] + alpha_clamped * color_arr[fg_region]
 
     out_u8 = np.clip(out, 0, 255).astype(np.uint8)
-    if highlight_contours:
-        _draw_fast_contours(out_u8, active_mask)
-
     return Image.fromarray(out_u8, mode="RGB")
 
 
