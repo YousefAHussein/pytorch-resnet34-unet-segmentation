@@ -51,14 +51,28 @@ def mask_to_color(
 
 
 def _draw_fast_contours(rgb: np.ndarray, mask: np.ndarray) -> None:
-    """Highlight foreground object boundaries cleanly without requiring OpenCV."""
-    edges = np.zeros(mask.shape, dtype=bool)
+    """Highlight foreground object boundaries with resolution-scaled thickness."""
+    h, w = mask.shape
+    edges = np.zeros((h, w), dtype=bool)
     edges[:-1, :] |= mask[:-1, :] != mask[1:, :]
     edges[1:, :] |= mask[1:, :] != mask[:-1, :]
     edges[:, :-1] |= mask[:, :-1] != mask[:, 1:]
     edges[:, 1:] |= mask[:, 1:] != mask[:, :-1]
     fg_edges = edges & (mask > 0)
-    rgb[fg_edges] = (248, 250, 252)
+    if not np.any(fg_edges):
+        return
+
+    thickness = min(8, max(2, round(min(h, w) / 250)))
+    radius = max(1, thickness // 2)
+    dilated = fg_edges
+    for _ in range(radius):
+        next_mask = dilated.copy()
+        next_mask[:-1, :] |= dilated[1:, :]
+        next_mask[1:, :] |= dilated[:-1, :]
+        next_mask[:, :-1] |= dilated[:, 1:]
+        next_mask[:, 1:] |= dilated[:, :-1]
+        dilated = next_mask
+    rgb[dilated] = (248, 250, 252)
 
 
 def create_overlay(

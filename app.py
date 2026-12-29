@@ -577,10 +577,9 @@ def main() -> None:
         )
 
     if run_clicked and uploaded_image is not None and bundle is not None:
-        current_tta = bool(st.session_state.get("use_hflip_tta", False))
         with st.spinner("Running ResNet-50 + ASPP U-Net segmentation inference..."):
             try:
-                result = run_inference(bundle, uploaded_image, use_tta=current_tta)
+                result = run_inference(bundle, uploaded_image, use_tta=False)
                 st.session_state["inference_result"] = result
                 st.session_state["gradcam_cache"] = {}
             except Exception as exc:
@@ -628,7 +627,7 @@ def main() -> None:
             )
     else:
         # Controls bar
-        ctrl1, ctrl2, ctrl3, ctrl4 = st.columns([1.2, 0.9, 0.9, 1.5], gap="medium")
+        ctrl1, ctrl2, ctrl3, ctrl4 = st.columns([1.3, 1.0, 1.0, 1.0], gap="medium")
         with ctrl1:
             view_mode = st.radio(
                 "Visualization Mode",
@@ -653,23 +652,15 @@ def main() -> None:
                 help="Pixels predicted as foreground with winning probability below this threshold fall back to Background.",
             )
         with ctrl4:
-            opt_a, opt_b, opt_c = st.columns([0.95, 1.05, 1.15], gap="small")
+            opt_a, opt_b = st.columns(2, gap="small")
             with opt_a:
-                dim_background = st.toggle("Dim BG", value=False)
+                dim_background = st.toggle(
+                    "Dim BG",
+                    value=False,
+                    help="Darkens background pixels in the Overlay view so detected subjects stand out.",
+                )
             with opt_b:
                 highlight_contours = st.toggle("Contours", value=True)
-            with opt_c:
-                use_hflip_tta = st.toggle("H-Flip TTA", value=False, key="use_hflip_tta")
-
-        # Re-run inference automatically when H-Flip TTA toggle changes
-        if bundle is not None and inference_result.use_tta != use_hflip_tta:
-            with st.spinner("Updating segmentation with H-Flip TTA..." if use_hflip_tta else "Running single-pass segmentation..."):
-                try:
-                    inference_result = run_inference(bundle, uploaded_image, use_tta=use_hflip_tta)
-                    st.session_state["inference_result"] = inference_result
-                    st.session_state["gradcam_cache"] = {}
-                except Exception as exc:
-                    st.error(f"Inference failed: {exc}")
 
         active_mask_512 = apply_confidence_threshold(
             inference_result.probs_512,
@@ -719,10 +710,9 @@ def main() -> None:
 
         meta_col, dl1, dl2 = st.columns([2, 1, 1], gap="medium")
         with meta_col:
-            tta_label = "On" if inference_result.use_tta else "Off"
             st.caption(
                 f"Inference time: **{inference_result.inference_ms:.1f} ms** on "
-                f"`{inference_result.device_used}` · Model input: `512×512` · TTA: `{tta_label}` "
+                f"`{inference_result.device_used}` · Model input: `512×512` "
                 f"→ Mask resized via nearest-neighbor to `{uploaded_image.size[0]}×{uploaded_image.size[1]}`."
             )
         with dl1:
