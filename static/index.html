@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Segmentation Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0A0C0F;
+      --surface: #111418;
+      --surface-2: #161A20;
+      --border: #232730;
+      --border-strong: #323845;
+      --text: #F3F4F6;
+      --muted: #8B949E;
+      --subtle: #6E7681;
+      --person: #F43F5E;
+      --car: #38BDF8;
+      --motorbike: #10B981;
+      --amber: #F59E0B;
+      --radius: 8px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Slim 48px flat top bar */
+    .topbar {
+      height: 48px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .brand-mark span:nth-child(1) { background: var(--person); }
+    .brand-mark span:nth-child(2) { background: var(--car); }
+    .brand-mark span:nth-child(3) { background: var(--motorbike); }
+    .brand-mark span:nth-child(4) { background: #1F242D; }
+
+    .topbar-title {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+
+    .topbar-meta {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    /* Body split */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+    }
+
+    /* Left 280px control rail */
+    .sidebar {
+      width: 280px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 14px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    .rail-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .rail-section:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .rail-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Dropzone */
+    .dropzone {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 14px 10px;
+      background: var(--bg);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease;
+      text-align: center;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--car);
+      background: #0F141B;
+    }
+    .dropzone input[type="file"] {
+      display: none;
+    }
+    .dropzone-main {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .dropzone-sub {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--subtle);
+    }
+
+    .file-meta {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Class toggles */
+    .class-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .class-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 120ms ease, opacity 120ms ease;
+    }
+    .class-item:hover {
+      border-color: var(--border-strong);
+    }
+    .class-item.inactive {
+      opacity: 0.45;
+    }
+    .class-item-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .class-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    .check-indicator {
+      width: 14px;
+      height: 14px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: #0A0C0F;
+      font-weight: 700;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+
+    /* Sliders */
+    .control-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .control-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .control-val {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: #22262E;
+      border-radius: 4px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--text);
+      border: 1px solid #0A0C0F;
+      cursor: pointer;
+      transition: transform 100ms ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Switch */
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text);
+      padding-top: 2px;
+    }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 32px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .switch-track {
+      position: absolute;
+      inset: 0;
+      background: #22262E;
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease;
+    }
+    .switch-track::before {
+      content: "";
+      position: absolute;
+      left: 2px;
+      top: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: transform 140ms ease, background 140ms ease;
+    }
+    .switch input:checked + .switch-track {
+      background: #1E3A5F;
+      border-color: var(--car);
+    }
+    .switch input:checked + .switch-track::before {
+      transform: translateX(14px);
+      background: var(--text);
+    }
+
+    /* Coverage bars */
+    .cov-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .cov-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .cov-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+    }
+    .cov-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text);
+      font-weight: 500;
+    }
+    .cov-nums {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .cov-nums strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+    .cov-track {
+      width: 100%;
+      height: 4px;
+      background: #1B1F27;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .cov-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 4px;
+      transition: width 160ms ease;
+    }
+
+    /* Export buttons */
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .btn {
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--surface-2);
+      border-color: var(--border-strong);
+    }
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Right main stage */
+    .stage {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      padding: 12px 18px 16px;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .stage-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .tab-btn {
+      position: relative;
+      background: none;
+      border: none;
+      padding: 4px 2px 10px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      transition: color 120ms ease;
+    }
+    .tab-btn:hover {
+      color: var(--text);
+    }
+    .tab-btn.active {
+      color: var(--text);
+    }
+    .tab-btn.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 1.5px;
+      background: var(--text);
+    }
+
+    .stage-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 6px;
+    }
+    .mini-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .mini-toggle input {
+      accent-color: var(--car);
+      cursor: pointer;
+    }
+
+    /* Stage viewport panels */
+    .stage-body {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .tab-panel {
+      display: none;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tab-panel.active {
+      display: flex;
+    }
+
+    /* Canvas framing */
+    .canvas-frame {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      max-height: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: #0D1014;
+    }
+    .canvas-frame canvas {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100vh - 130px);
+      width: auto;
+      height: auto;
+    }
+
+    /* Split handle inside Overlay tab */
+    .split-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      max-height: 100%;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: #0D1014;
+      user-select: none;
+      touch-action: none;
+    }
+    .split-wrap canvas {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100vh - 130px);
+      width: auto;
+      height: auto;
+    }
+    .split-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(243, 244, 246, 0.9);
+      cursor: ew-resize;
+      display: none;
+      transform: translateX(-1px);
+    }
+    .split-handle.visible {
+      display: block;
+    }
+    .split-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid rgba(243, 244, 246, 0.85);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+
+    /* Triple view */
+    .triple-grid {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      align-items: center;
+    }
+    .triple-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 0;
+      min-height: 0;
+      max-height: 100%;
+    }
+    .cell-label {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .triple-cell .canvas-frame canvas {
+      max-height: calc(100vh - 165px);
+    }
+
+    /* Grad-CAM toolbar */
+    .cam-toolbar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      flex-shrink: 0;
+    }
+    .pill-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .cam-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: none;
+      border-radius: 4px;
+      padding: 5px 10px;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    .cam-pill:hover {
+      color: var(--text);
+    }
+    .cam-pill.active {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .cam-blend {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 190px;
+    }
+    .cam-blend label {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .cam-status {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .cam-status.warn {
+      color: var(--amber);
+    }
+    .cam-canvas-area {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cam-canvas-area canvas {
+      max-height: calc(100vh - 195px);
+      transition: opacity 160ms ease;
+    }
+    .cam-canvas-area canvas.fading {
+      opacity: 0.45;
+    }
+
+    /* Empty state */
+    .empty-state {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      text-align: center;
+      padding: 24px;
+      cursor: pointer;
+      transition: border-color 140ms ease;
+    }
+    .empty-state:hover, .empty-state.dragover {
+      border-color: var(--car);
+    }
+    .empty-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .empty-sub {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Status toast overlay inside stage */
+    .stage-busy {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text);
+      display: none;
+      align-items: center;
+      gap: 7px;
+      z-index: 10;
+    }
+    .stage-busy.visible {
+      display: inline-flex;
+    }
+    .spinner {
+      width: 11px;
+      height: 11px;
+      border: 1.5px solid var(--border-strong);
+      border-top-color: var(--car);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .error-banner {
+      padding: 8px 12px;
+      border-radius: 6px;
+      background: #1B1517;
+      border: 1px solid #4C232A;
+      color: #FDA4AF;
+      font-size: 12px;
+      display: none;
+      flex-shrink: 0;
+    }
+    .error-banner.visible {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <span class="topbar-title">Segmentation Studio</span>
+      </div>
+      <div class="topbar-meta" id="topbarMeta">ResNet-50 + ASPP · 512×512 · Loading...</div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="rail-section">
+          <div class="rail-label"><span>Input Image</span></div>
+          <label class="dropzone" id="dropzone">
+            <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" />
+            <span class="dropzone-main">Drop image or click to browse</span>
+            <span class="dropzone-sub">JPG · PNG · Auto-segments</span>
+          </label>
+          <div class="file-meta" id="fileMeta">No image loaded</div>
+        </div>
+
+        <div class="rail-section">
+          <div class="rail-label"><span>Classes</span></div>
+          <div class="class-list" id="classList">
+            <div class="class-item" data-class="1">
+              <span class="class-item-left"><span class="class-dot" style="background: var(--person);"></span>Person</span>
+              <span class="check-indicator" style="background: var(--person); border-color: var(--person);">✓</span>
+            </div>
+            <div class="class-item" data-class="2">
+              <span class="class-item-left"><span class="class-dot" style="background: var(--car);"></span>Car</span>
+              <span class="check-indicator" style="background: var(--car); border-color: var(--car);">✓</span>
+            </div>
+            <div class="class-item" data-class="3">
+              <span class="class-item-left"><span class="class-dot" style="background: var(--motorbike);"></span>Motorbike</span>
+              <span class="check-indicator" style="background: var(--motorbike); border-color: var(--motorbike);">✓</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <div class="rail-label"><span>Display Controls</span></div>
+          <div class="control-row">
+            <div class="control-head">
+              <span>Overlay Opacity</span>
+              <span class="control-val" id="opacityVal">0.52</span>
+            </div>
+            <input type="range" id="opacitySlider" min="0" max="1" step="0.02" value="0.52" />
+          </div>
+          <div class="control-row">
+            <div class="control-head">
+              <span>Confidence Threshold</span>
+              <span class="control-val" id="confVal">0.00</span>
+            </div>
+            <input type="range" id="confSlider" min="0" max="0.90" step="0.05" value="0.00" />
+          </div>
+          <div class="switch-row" title="Darkens background pixels in Overlay view so detected subjects stand out.">
+            <span>Dim Background</span>
+            <label class="switch">
+              <input type="checkbox" id="dimBgToggle" />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <div class="rail-label"><span>Class Coverage</span><span class="control-val" id="totalPxLabel"></span></div>
+          <div class="cov-list">
+            <div class="cov-row" data-cov="1">
+              <div class="cov-head">
+                <span class="cov-name"><span class="class-dot" style="background: var(--person);"></span>Person</span>
+                <span class="cov-nums" id="covText1">—</span>
+              </div>
+              <div class="cov-track"><div class="cov-fill" id="covBar1" style="background: var(--person);"></div></div>
+            </div>
+            <div class="cov-row" data-cov="2">
+              <div class="cov-head">
+                <span class="cov-name"><span class="class-dot" style="background: var(--car);"></span>Car</span>
+                <span class="cov-nums" id="covText2">—</span>
+              </div>
+              <div class="cov-track"><div class="cov-fill" id="covBar2" style="background: var(--car);"></div></div>
+            </div>
+            <div class="cov-row" data-cov="3">
+              <div class="cov-head">
+                <span class="cov-name"><span class="class-dot" style="background: var(--motorbike);"></span>Motorbike</span>
+                <span class="cov-nums" id="covText3">—</span>
+              </div>
+              <div class="cov-track"><div class="cov-fill" id="covBar3" style="background: var(--motorbike);"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rail-section">
+          <div class="rail-label"><span>Export</span></div>
+          <div class="btn-row">
+            <button class="btn" id="dlMaskBtn" disabled>Download Mask</button>
+            <button class="btn" id="dlOverlayBtn" disabled>Download Overlay</button>
+          </div>
+        </div>
+      </aside>
+
+      <main class="stage">
+        <div class="error-banner" id="errorBanner"></div>
+
+        <div class="stage-bar">
+          <div class="tabs" role="tablist">
+            <button class="tab-btn active" data-tab="overlay" role="tab">Overlay</button>
+            <button class="tab-btn" data-tab="triple" role="tab">Triple View</button>
+            <button class="tab-btn" data-tab="mask" role="tab">Mask</button>
+            <button class="tab-btn" data-tab="gradcam" role="tab">Grad-CAM</button>
+          </div>
+          <div class="stage-actions" id="overlayActions">
+            <label class="mini-toggle" title="Toggle draggable before/after split handle">
+              <input type="checkbox" id="splitToggle" />
+              <span>Split Compare</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="stage-body">
+          <div class="empty-state" id="emptyState">
+            <div class="empty-title">Drop an image here or in the sidebar to segment</div>
+            <div class="empty-sub">JPG · JPEG · PNG · Instant canvas rendering · 512×512</div>
+          </div>
+
+          <!-- Overlay tab -->
+          <div class="tab-panel" id="panel-overlay">
+            <div class="split-wrap" id="splitWrap">
+              <canvas id="overlayCanvas"></canvas>
+              <div class="split-handle" id="splitHandle">
+                <div class="split-knob">⇆</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Triple View tab -->
+          <div class="tab-panel" id="panel-triple">
+            <div class="triple-grid">
+              <div class="triple-cell">
+                <span class="cell-label">Original</span>
+                <div class="canvas-frame"><canvas id="tripleOrigCanvas"></canvas></div>
+              </div>
+              <div class="triple-cell">
+                <span class="cell-label">Mask</span>
+                <div class="canvas-frame"><canvas id="tripleMaskCanvas"></canvas></div>
+              </div>
+              <div class="triple-cell">
+                <span class="cell-label">Overlay</span>
+                <div class="canvas-frame"><canvas id="tripleOverlayCanvas"></canvas></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mask tab -->
+          <div class="tab-panel" id="panel-mask">
+            <div class="canvas-frame"><canvas id="maskCanvas"></canvas></div>
+          </div>
+
+          <!-- Grad-CAM tab -->
+          <div class="tab-panel" id="panel-gradcam">
+            <div class="cam-toolbar">
+              <div class="pill-group" id="camPills">
+                <button class="cam-pill active" data-cam="person"><span class="class-dot" style="background: var(--person);"></span>Person</button>
+                <button class="cam-pill" data-cam="car"><span class="class-dot" style="background: var(--car);"></span>Car</button>
+                <button class="cam-pill" data-cam="motorbike"><span class="class-dot" style="background: var(--motorbike);"></span>Motorbike</button>
+              </div>
+              <div class="cam-blend">
+                <label for="camBlendSlider">Blend</label>
+                <input type="range" id="camBlendSlider" min="0.15" max="0.85" step="0.02" value="0.48" />
+                <span class="control-val" id="camBlendVal">0.48</span>
+              </div>
+              <span class="cam-status" id="camStatus">model.dec1.double_conv[-2]</span>
+            </div>
+            <div class="cam-canvas-area">
+              <div class="canvas-frame"><canvas id="gradcamCanvas"></canvas></div>
+            </div>
+          </div>
+
+          <div class="stage-busy" id="stageBusy">
+            <span class="spinner"></span>
+            <span id="stageBusyText">Segmenting...</span>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const CLASS_RGB = {
+      0: [10, 14, 20],
+      1: [244, 63, 94],   // Person
+      2: [56, 189, 248],  // Car
+      3: [16, 185, 129],  // Motorbike
+    };
+    const CLASS_HEX = {
+      1: '#F43F5E',
+      2: '#38BDF8',
+      3: '#10B981',
+    };
+
+    const state = {
+      file: null,
+      image: null,
+      width: 0,
+      height: 0,
+      device: 'CPU',
+      inferenceMs: null,
+      activeTab: 'overlay',
+      visible: { 1: true, 2: true, 3: true },
+      opacity: 0.52,
+      confThreshold: 0.0,
+      dimBg: false,
+      splitEnabled: false,
+      splitRatio: 0.5,
+      // Decoded base pixels at original resolution
+      origPixels: null,      // Uint8ClampedArray (W*H*4)
+      // 512x512 arrays returned from /api/segment
+      mask512: null,         // Uint8Array (512*512)
+      conf512: null,         // Uint8Array (512*512)
+      // Offscreen reusable canvases
+      maskFullCanvas: document.createElement('canvas'),
+      overlayFullCanvas: document.createElement('canvas'),
+      origFullCanvas: document.createElement('canvas'),
+      // Upscaled mask/conf aligned to original size for crisp pixel-exact rendering
+      maskOrig: null,        // Uint8Array (W*H)
+      confOrig: null,        // Uint8Array (W*H)
+      // Grad-CAM state
+      camClass: 'person',
+      camBlend: 0.48,
+      camCache: {},          // { person: Float32Array(512*512) | null, ... }
+      camDisplayedKey: null,
+    };
+
+    // Precompute 256-entry Jet LUT for 60 FPS Grad-CAM blending
+    const JET_LUT = new Uint8Array(256 * 3);
+    for (let i = 0; i < 256; i++) {
+      const h = i / 255;
+      const r = Math.min(1, Math.max(0, 1.5 - Math.abs(4 * h - 3)));
+      const g = Math.min(1, Math.max(0, 1.5 - Math.abs(4 * h - 2)));
+      const b = Math.min(1, Math.max(0, 1.5 - Math.abs(4 * h - 1)));
+      JET_LUT[i * 3]     = Math.round(r * 255);
+      JET_LUT[i * 3 + 1] = Math.round(g * 255);
+      JET_LUT[i * 3 + 2] = Math.round(b * 255);
+    }
+
+    const $ = (id) => document.getElementById(id);
+
+    function showError(msg) {
+      const el = $('errorBanner');
+      if (!msg) {
+        el.textContent = '';
+        el.classList.remove('visible');
+      } else {
+        el.textContent = msg;
+        el.classList.add('visible');
+      }
+    }
+
+    function setBusy(visible, text = 'Segmenting...') {
+      $('stageBusyText').textContent = text;
+      $('stageBusy').classList.toggle('visible', visible);
+    }
+
+    function updateTopbarMeta() {
+      const ms = state.inferenceMs !== null ? ` · ${Math.round(state.inferenceMs)} ms` : ' · Ready';
+      $('topbarMeta').textContent = `ResNet-50 + ASPP · 512×512 · ${state.device}${ms}`;
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+        state.device = data.device || 'CPU';
+        if (data.status !== 'ready') {
+          $('topbarMeta').textContent = `ResNet-50 + ASPP · 512×512 · Checkpoint Missing`;
+          showError(data.error || 'Model checkpoint not found.');
+        } else {
+          updateTopbarMeta();
+        }
+      } catch (err) {
+        $('topbarMeta').textContent = 'Backend unreachable';
+      }
+    }
+
+    function decodeBase64ImageToGray(b64) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.width;
+          c.height = img.height;
+          const ctx = c.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0);
+          const rgba = ctx.getImageData(0, 0, img.width, img.height).data;
+          const gray = new Uint8Array(img.width * img.height);
+          for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
+            gray[i] = rgba[p];
+          }
+          resolve({ width: img.width, height: img.height, data: gray });
+        };
+        img.onerror = reject;
+        img.src = `data:image/png;base64,${b64}`;
+      });
+    }
+
+    function resizeGrayNearest(src, srcW, srcH, dstW, dstH) {
+      const out = new Uint8Array(dstW * dstH);
+      const xScale = srcW / dstW;
+      const yScale = srcH / dstH;
+      for (let y = 0; y < dstH; y++) {
+        const sy = Math.min(srcH - 1, Math.floor(y * yScale));
+        const srcRow = sy * srcW;
+        const dstRow = y * dstW;
+        for (let x = 0; x < dstW; x++) {
+          const sx = Math.min(srcW - 1, Math.floor(x * xScale));
+          out[dstRow + x] = src[srcRow + sx];
+        }
+      }
+      return out;
+    }
+
+    function resizeGrayBilinear(src, srcW, srcH, dstW, dstH) {
+      const out = new Uint8Array(dstW * dstH);
+      const xScale = (srcW - 1) / Math.max(1, dstW - 1);
+      const yScale = (srcH - 1) / Math.max(1, dstH - 1);
+      for (let y = 0; y < dstH; y++) {
+        const fy = y * yScale;
+        const y0 = Math.floor(fy);
+        const y1 = Math.min(srcH - 1, y0 + 1);
+        const dy = fy - y0;
+        const dstRow = y * dstW;
+        for (let x = 0; x < dstW; x++) {
+          const fx = x * xScale;
+          const x0 = Math.floor(fx);
+          const x1 = Math.min(srcW - 1, x0 + 1);
+          const dx = fx - x0;
+          const v00 = src[y0 * srcW + x0];
+          const v10 = src[y0 * srcW + x1];
+          const v01 = src[y1 * srcW + x0];
+          const v11 = src[y1 * srcW + x1];
+          const top = v00 + (v10 - v00) * dx;
+          const bot = v01 + (v11 - v01) * dx;
+          out[dstRow + x] = Math.round(top + (bot - top) * dy);
+        }
+      }
+      return out;
+    }
+
+    function loadLocalImage(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          resolve(img);
+        };
+        img.onerror = (e) => {
+          URL.revokeObjectURL(url);
+          reject(e);
+        };
+        img.src = url;
+      });
+    }
+
+    function syncCanvasSize(canvas, w, h) {
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+    }
+
+    let renderRaf = null;
+    function scheduleRender() {
+      if (renderRaf !== null) return;
+      renderRaf = requestAnimationFrame(() => {
+        renderRaf = null;
+        renderSegmentationViews();
+      });
+    }
+
+    function renderSegmentationViews() {
+      if (!state.origPixels || !state.maskOrig || !state.confOrig) return;
+
+      const w = state.width;
+      const h = state.height;
+      const total = w * h;
+      const alpha = state.opacity;
+      const invAlpha = 1 - alpha;
+      const confThreshU8 = Math.round(state.confThreshold * 255);
+      const dim = state.dimBg;
+      const vis = state.visible;
+      const orig = state.origPixels;
+      const mask = state.maskOrig;
+      const conf = state.confOrig;
+
+      syncCanvasSize(state.maskFullCanvas, w, h);
+      syncCanvasSize(state.overlayFullCanvas, w, h);
+
+      const mCtx = state.maskFullCanvas.getContext('2d');
+      const oCtx = state.overlayFullCanvas.getContext('2d');
+      const mImg = mCtx.createImageData(w, h);
+      const oImg = oCtx.createImageData(w, h);
+      const md = mImg.data;
+      const od = oImg.data;
+
+      const counts = [0, 0, 0, 0];
+
+      for (let i = 0, p = 0; i < total; i++, p += 4) {
+        let cls = mask[i];
+        if (cls > 0 && confThreshU8 > 0 && conf[i] < confThreshU8) {
+          cls = 0;
+        }
+        counts[cls]++;
+
+        const drawCls = (cls > 0 && vis[cls]) ? cls : 0;
+        const c = CLASS_RGB[drawCls];
+        md[p]     = c[0];
+        md[p + 1] = c[1];
+        md[p + 2] = c[2];
+        md[p + 3] = 255;
+
+        if (drawCls > 0) {
+          od[p]     = orig[p] * invAlpha + c[0] * alpha;
+          od[p + 1] = orig[p + 1] * invAlpha + c[1] * alpha;
+          od[p + 2] = orig[p + 2] * invAlpha + c[2] * alpha;
+        } else if (dim) {
+          od[p]     = orig[p] * 0.42;
+          od[p + 1] = orig[p + 1] * 0.42;
+          od[p + 2] = orig[p + 2] * 0.42;
+        } else {
+          od[p]     = orig[p];
+          od[p + 1] = orig[p + 1];
+          od[p + 2] = orig[p + 2];
+        }
+        od[p + 3] = 255;
+      }
+
+      mCtx.putImageData(mImg, 0, 0);
+      oCtx.putImageData(oImg, 0, 0);
+
+      // Update visible Overlay canvas (with optional split handle)
+      const ovCanvas = $('overlayCanvas');
+      syncCanvasSize(ovCanvas, w, h);
+      const ovCtx = ovCanvas.getContext('2d');
+      ovCtx.drawImage(state.overlayFullCanvas, 0, 0);
+      if (state.splitEnabled) {
+        const splitX = Math.round(w * state.splitRatio);
+        ovCtx.save();
+        ovCtx.beginPath();
+        ovCtx.rect(0, 0, splitX, h);
+        ovCtx.clip();
+        ovCtx.drawImage(state.origFullCanvas, 0, 0);
+        ovCtx.restore();
+      }
+      $('splitHandle').style.left = `${state.splitRatio * 100}%`;
+
+      // Update Mask tab
+      const mkCanvas = $('maskCanvas');
+      syncCanvasSize(mkCanvas, w, h);
+      mkCanvas.getContext('2d').drawImage(state.maskFullCanvas, 0, 0);
+
+      // Update Triple View tab
+      const tOrig = $('tripleOrigCanvas');
+      const tMask = $('tripleMaskCanvas');
+      const tOv = $('tripleOverlayCanvas');
+      syncCanvasSize(tOrig, w, h);
+      syncCanvasSize(tMask, w, h);
+      syncCanvasSize(tOv, w, h);
+      tOrig.getContext('2d').drawImage(state.origFullCanvas, 0, 0);
+      tMask.getContext('2d').drawImage(state.maskFullCanvas, 0, 0);
+      tOv.getContext('2d').drawImage(state.overlayFullCanvas, 0, 0);
+
+      // Update live Class Coverage bars
+      $('totalPxLabel').textContent = `${total.toLocaleString()} px`;
+      for (const id of [1, 2, 3]) {
+        const pct = total > 0 ? (counts[id] / total) * 100 : 0;
+        $(`covText${id}`).innerHTML = `<strong>${pct.toFixed(1)}%</strong> · ${counts[id].toLocaleString()}`;
+        $(`covBar${id}`).style.width = `${Math.min(100, pct).toFixed(2)}%`;
+      }
+    }
+
+    function renderGradcamCanvas() {
+      if (!state.origPixels) return;
+      const canvas = $('gradcamCanvas');
+      const w = state.width;
+      const h = state.height;
+      syncCanvasSize(canvas, w, h);
+      const ctx = canvas.getContext('2d');
+
+      const key = state.camCache[state.camClass] ? state.camClass : state.camDisplayedKey;
+      const heatmapOrig = key ? state.camCache[key] : null;
+      if (!heatmapOrig) {
+        ctx.drawImage(state.origFullCanvas, 0, 0);
+        return;
+      }
+
+      const orig = state.origPixels;
+      const imgData = ctx.createImageData(w, h);
+      const out = imgData.data;
+      const alpha = state.camBlend;
+      const invAlpha = 1 - alpha;
+      const total = w * h;
+
+      for (let i = 0, p = 0; i < total; i++, p += 4) {
+        const lutIdx = heatmapOrig[i] * 3;
+        out[p]     = orig[p] * invAlpha + JET_LUT[lutIdx] * alpha;
+        out[p + 1] = orig[p + 1] * invAlpha + JET_LUT[lutIdx + 1] * alpha;
+        out[p + 2] = orig[p + 2] * invAlpha + JET_LUT[lutIdx + 2] * alpha;
+        out[p + 3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    async function fetchGradcam(clsKey) {
+      if (!state.file || !state.origPixels) return;
+      const statusEl = $('camStatus');
+      const canvas = $('gradcamCanvas');
+
+      if (Object.prototype.hasOwnProperty.call(state.camCache, clsKey)) {
+        if (state.camCache[clsKey]) {
+          state.camDisplayedKey = clsKey;
+          statusEl.classList.remove('warn');
+          statusEl.textContent = `model.dec1.double_conv[-2] · ${clsKey}`;
+        } else {
+          statusEl.classList.add('warn');
+          statusEl.textContent = `No ${clsKey} pixels detected`;
+        }
+        renderGradcamCanvas();
+        return;
+      }
+
+      statusEl.classList.remove('warn');
+      statusEl.textContent = `Computing ${clsKey}...`;
+      canvas.classList.add('fading');
+      setBusy(true, `Computing Grad-CAM (${clsKey})...`);
+
+      try {
+        const form = new FormData();
+        form.append('file', state.file);
+        form.append('target_class', clsKey);
+        const res = await fetch('/api/gradcam', { method: 'POST', body: form });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.detail || 'Grad-CAM request failed.');
+        }
+
+        if (!data.has_pixels || !data.heatmap_b64) {
+          state.camCache[clsKey] = null;
+          statusEl.classList.add('warn');
+          statusEl.textContent = data.message || `No ${clsKey} pixels detected`;
+          // Keep previously displayed heatmap visible (zero layout jump)
+          renderGradcamCanvas();
+          return;
+        }
+
+        const gray512 = await decodeBase64ImageToGray(data.heatmap_b64);
+        const upscaled = resizeGrayBilinear(gray512.data, gray512.width, gray512.height, state.width, state.height);
+        state.camCache[clsKey] = upscaled;
+        state.camDisplayedKey = clsKey;
+
+        if (state.camClass === clsKey) {
+          statusEl.classList.remove('warn');
+          statusEl.textContent = `${data.target_layer} · ${data.class_name}`;
+          renderGradcamCanvas();
+        }
+      } catch (err) {
+        statusEl.classList.add('warn');
+        statusEl.textContent = err.message;
+      } finally {
+        canvas.classList.remove('fading');
+        setBusy(false);
+      }
+    }
+
+    async function handleFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showError('Please upload a JPG, PNG, or WebP image.');
+        return;
+      }
+      showError('');
+      setBusy(true, 'Segmenting...');
+      state.file = file;
+      state.camCache = {};
+      state.camDisplayedKey = null;
+
+      try {
+        const img = await loadLocalImage(file);
+        state.image = img;
+        state.width = img.naturalWidth;
+        state.height = img.naturalHeight;
+
+        syncCanvasSize(state.origFullCanvas, state.width, state.height);
+        const origCtx = state.origFullCanvas.getContext('2d', { willReadFrequently: true });
+        origCtx.drawImage(img, 0, 0);
+        state.origPixels = origCtx.getImageData(0, 0, state.width, state.height).data;
+
+        $('fileMeta').textContent = `${file.name} · ${state.width}×${state.height}`;
+
+        const form = new FormData();
+        form.append('file', file);
+        const res = await fetch('/api/segment', { method: 'POST', body: form });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Segmentation failed.');
+        }
+
+        const [maskGray, confGray] = await Promise.all([
+          decodeBase64ImageToGray(data.mask_b64),
+          decodeBase64ImageToGray(data.conf_b64),
+        ]);
+
+        state.mask512 = maskGray.data;
+        state.conf512 = confGray.data;
+        state.maskOrig = resizeGrayNearest(maskGray.data, maskGray.width, maskGray.height, state.width, state.height);
+        state.confOrig = resizeGrayNearest(confGray.data, confGray.width, confGray.height, state.width, state.height);
+        state.inferenceMs = data.inference_ms;
+        state.device = data.device || state.device;
+
+        updateTopbarMeta();
+        $('emptyState').style.display = 'none';
+        $('dlMaskBtn').disabled = false;
+        $('dlOverlayBtn').disabled = false;
+        setActiveTab(state.activeTab);
+        renderSegmentationViews();
+        renderGradcamCanvas();
+
+        if (state.activeTab === 'gradcam') {
+          fetchGradcam(state.camClass);
+        }
+      } catch (err) {
+        showError(err.message || 'Failed to segment image.');
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function setActiveTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      $('overlayActions').style.visibility = tab === 'overlay' ? 'visible' : 'hidden';
+
+      if (!state.origPixels) return;
+      document.querySelectorAll('.tab-panel').forEach((panel) => {
+        panel.classList.toggle('active', panel.id === `panel-${tab}`);
+      });
+
+      if (tab === 'gradcam') {
+        renderGradcamCanvas();
+        fetchGradcam(state.camClass);
+      }
+    }
+
+    function downloadCanvas(canvas, filename) {
+      const a = document.createElement('a');
+      a.download = filename;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+
+    // --- Wire up events ---
+    const fileInput = $('fileInput');
+    const dropzone = $('dropzone');
+    const emptyState = $('emptyState');
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+    });
+    emptyState.addEventListener('click', () => fileInput.click());
+
+    [dropzone, emptyState].forEach((el) => {
+      el.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        el.classList.add('dragover');
+      });
+      el.addEventListener('dragleave', () => el.classList.remove('dragover'));
+      el.addEventListener('drop', (e) => {
+        e.preventDefault();
+        el.classList.remove('dragover');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFile(e.dataTransfer.files[0]);
+        }
+      });
+    });
+
+    // Class toggles
+    document.querySelectorAll('.class-item').forEach((item) => {
+      item.addEventListener('click', () => {
+        const id = Number(item.dataset.class);
+        state.visible[id] = !state.visible[id];
+        item.classList.toggle('inactive', !state.visible[id]);
+        const ind = item.querySelector('.check-indicator');
+        if (state.visible[id]) {
+          ind.style.background = CLASS_HEX[id];
+          ind.style.borderColor = CLASS_HEX[id];
+          ind.textContent = '✓';
+        } else {
+          ind.style.background = 'transparent';
+          ind.style.borderColor = '#323845';
+          ind.textContent = '';
+        }
+        scheduleRender();
+      });
+    });
+
+    // Display sliders & Dim BG
+    $('opacitySlider').addEventListener('input', (e) => {
+      state.opacity = parseFloat(e.target.value);
+      $('opacityVal').textContent = state.opacity.toFixed(2);
+      scheduleRender();
+    });
+
+    $('confSlider').addEventListener('input', (e) => {
+      state.confThreshold = parseFloat(e.target.value);
+      $('confVal').textContent = state.confThreshold.toFixed(2);
+      scheduleRender();
+    });
+
+    $('dimBgToggle').addEventListener('change', (e) => {
+      state.dimBg = e.target.checked;
+      scheduleRender();
+    });
+
+    // Split compare handle
+    $('splitToggle').addEventListener('change', (e) => {
+      state.splitEnabled = e.target.checked;
+      $('splitHandle').classList.toggle('visible', state.splitEnabled);
+      scheduleRender();
+    });
+
+    let draggingSplit = false;
+    const splitWrap = $('splitWrap');
+    const splitHandle = $('splitHandle');
+
+    function updateSplitFromPointer(clientX) {
+      const rect = splitWrap.getBoundingClientRect();
+      const ratio = (clientX - rect.left) / Math.max(1, rect.width);
+      state.splitRatio = Math.min(0.98, Math.max(0.02, ratio));
+      scheduleRender();
+    }
+
+    splitHandle.addEventListener('pointerdown', (e) => {
+      draggingSplit = true;
+      splitHandle.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    splitWrap.addEventListener('pointermove', (e) => {
+      if (draggingSplit) updateSplitFromPointer(e.clientX);
+    });
+    window.addEventListener('pointerup', () => {
+      draggingSplit = false;
+    });
+
+    // Export
+    $('dlMaskBtn').addEventListener('click', () => {
+      if (state.maskOrig) downloadCanvas(state.maskFullCanvas, 'segmentation_mask.png');
+    });
+    $('dlOverlayBtn').addEventListener('click', () => {
+      if (state.maskOrig) downloadCanvas(state.overlayFullCanvas, 'segmentation_overlay.png');
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+    });
+
+    // Grad-CAM controls
+    document.querySelectorAll('.cam-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        state.camClass = pill.dataset.cam;
+        document.querySelectorAll('.cam-pill').forEach((p) => {
+          p.classList.toggle('active', p === pill);
+        });
+        fetchGradcam(state.camClass);
+      });
+    });
+
+    let camRaf = null;
+    $('camBlendSlider').addEventListener('input', (e) => {
+      state.camBlend = parseFloat(e.target.value);
+      $('camBlendVal').textContent = state.camBlend.toFixed(2);
+      if (camRaf !== null) return;
+      camRaf = requestAnimationFrame(() => {
+        camRaf = null;
+        renderGradcamCanvas();
+      });
+    });
+
+    checkHealth();
+  </script>
+</body>
+</html>

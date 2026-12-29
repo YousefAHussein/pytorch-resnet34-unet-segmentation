@@ -1,12 +1,12 @@
 # PASCAL VOC Semantic Segmentation — ResNet-50 + ASPP U-Net
 
-Custom PyTorch semantic segmentation pipeline for **4 classes** (**Background**, **Person**, **Car**, **Motorbike**) trained on PASCAL VOC 2012 + SBD (`512×512`), paired with a **Streamlit** inference workspace and **Grad-CAM** explainability.
+Custom PyTorch semantic segmentation pipeline for **4 classes** (**Background**, **Person**, **Car**, **Motorbike**) trained on PASCAL VOC 2012 + SBD (`512×512`), paired with a **FastAPI + HTML5 Canvas** inference workbench and **Grad-CAM** explainability.
 
 ## Highlights
 
 - **0.8787 FG mIoU** (`0.9023` 4-class mIoU, `0.9761` pixel accuracy) on official PASCAL VOC 2012 validation (`n=545`) with H-Flip TTA (`0.8732` FG mIoU single-pass).
 - **0.217% false-positive pixel rate** across `904` held-out background-only VOC images, and **0.002%** (`0/97` images `>=0.5%` FP) on bird-only images.
-- **Interactive Streamlit UI** (`app.py`) with Triple / Overlay / Mask views, class toggles, opacity and confidence-threshold sliders, optional H-Flip TTA, and PNG mask/overlay export.
+- **FastAPI + Canvas Workbench** (`app.py`, `static/index.html`) with instant client-side Overlay / Triple View / Mask / Split Compare rendering, class toggles, opacity and confidence-threshold sliders, dim-background toggle, cached Grad-CAM heatmaps, and PNG export.
 
 ## Architecture & Training
 
@@ -54,20 +54,20 @@ Custom PyTorch semantic segmentation pipeline for **4 classes** (**Background**,
 git clone https://github.com/YousefAHussein/pytorch-resnet50-aspp-unet-segmentation.git
 cd pytorch-resnet50-aspp-unet-segmentation
 pip install -r requirements.txt
-streamlit run app.py
+uvicorn app:app --reload
 ```
 
-Place the trained checkpoint (`best_resnet50_aspp_unet.pth`) inside `checkpoints/` before launching the Streamlit app.
+Place the trained checkpoint (`best_resnet50_aspp_unet.pth`) inside `checkpoints/` before launching the server at `http://localhost:8000`.
 
 ## Project Structure
 
 ```text
-├── .streamlit/          # Streamlit theme & UI config
 ├── assets/              # Training curves, predictions, and Grad-CAM visuals
 ├── checkpoints/         # Model weights (gitignored)
 ├── model/               # ResNet50ASPPUNet & ASPP definitions
+├── static/              # Single-page HTML/CSS/JS workbench UI
 ├── utils/               # Preprocessing, TTA, visualization, and Grad-CAM helpers
 ├── UNET.ipynb           # End-to-end Kaggle T4 training & evaluation notebook
-├── app.py               # Interactive Streamlit segmentation workspace
+├── app.py               # FastAPI inference & Grad-CAM backend
 └── requirements.txt     # Python dependencies
 ```
