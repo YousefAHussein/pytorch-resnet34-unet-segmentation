@@ -1,10 +1,4 @@
-"""FastAPI backend for Segmentation Studio (ResNet-50 + ASPP U-Net).
-
-Serves the single-page HTML/CSS/JS workbench at ``/`` and exposes:
-  - GET  /api/health
-  - POST /api/segment
-  - POST /api/gradcam
-"""
+"""FastAPI backend for Segmentation Studio (ResNet-50 + ASPP U-Net)."""
 
 from __future__ import annotations
 
@@ -21,39 +15,24 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 
 from model.architecture import CLASS_NAMES, FOREGROUND_CLASS_IDS, INPUT_SIZE
-from model.gradcam import GradCAMError, generate_gradcam
-from model.inference import (
-    ModelBundle,
-    find_checkpoint,
-    get_device,
-    load_model,
-    run_inference,
-)
-from utils.preprocessing import preprocess_image
+from model.gradcam import TARGET_LAYER_NAME, GradCAMError, compute_gradcam_512
+from model.inference import ModelBundle, find_checkpoint, get_device, load_model, run_inference
+from utils.preprocessing import resize_mask_nearest
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 INDEX_HTML = STATIC_DIR / "index.html"
 
-CLASS_ACCENT: dict[int, str] = {
-    1: "#F43F5E",  # Person
-    2: "#38BDF8",  # Car
-    3: "#10B981",  # Motorbike
-}
-
-TARGET_CLASS_MAP: dict[str, int] = {
-    "person": 1,
-    "car": 2,
-    "motorbike": 3,
-}
+CLASS_ACCENT: dict[int, str] = {1: "#F43F5E", 2: "#38BDF8", 3: "#10B981"}
+TARGET_CLASS_MAP: dict[str, int] = {"person": 1, "car": 2, "motorbike": 3}
 
 _bundle: Optional[ModelBundle] = None
 _load_error: Optional[str] = None
 
 
-def _pil_to_b64_png(image: Image.Image) -> str:
+def _png_b64(array_u8: np.ndarray) -> str:
     buf = io.BytesIO()
-    image.save(buf, format="PNG")
+    Image.fromarray(array_u8, mode="L").save(buf, format="PNG")
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
@@ -61,16 +40,14 @@ def _read_upload_rgb(raw_bytes: bytes) -> Image.Image:
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Uploaded file is empty.")
     try:
-        img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
-        return img
+        return Image.open(io.BytesIO(raw_bytes)).convert("RGB")
     except (UnidentifiedImageError, OSError) as exc:
         raise HTTPException(status_code=400, detail=f"Invalid image file: {exc}") from exc
 
 
 def _require_bundle() -> ModelBundle:
     if _bundle is None:
-        detail = _load_error or "Model checkpoint not loaded."
-        raise HTTPException(status_code=503, detail=detail)
+        raise HTTPException(status_code=503, detail=_load_error or "Model checkpoint not loaded.")
     return _bundle
 
 
@@ -80,8 +57,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     ckpt = find_checkpoint()
     if ckpt is None:
         _load_error = (
-            "Checkpoint 'best_resnet50_aspp_unet.pth' not found. "
-            "Place it inside checkpoints/ and restart the server."
+            "Checkpoint 'best_resnet50_aspp_unet.pth' not found in checkpoints/."
         )
         _bundle = None
     else:
@@ -109,14 +85,14 @@ async def index() -> FileResponse:
 
 @app.get("/api/health")
 async def health() -> JSONResponse:
-    device_str = str(_bundle.device) if _bundle is not None else str(get_device())
+    device = str(_bundle.device) if _bundle is not None else str(get_device())
     return JSONResponse(
         {
             "status": "ready" if _bundle is not None else "missing_checkpoint",
             "model": "ResNet-50 + ASPP U-Net",
             "resolution": f"{INPUT_SIZE}×{INPUT_SIZE}",
             "input_size": INPUT_SIZE,
-            "device": device_str.upper(),
+            "device": device.upper(),
             "checkpoint": _bundle.checkpoint_path.name if _bundle is not None else None,
             "error": _load_error,
         }
@@ -126,37 +102,24 @@ async def health() -> JSONResponse:
 @app.post("/api/segment")
 async def segment(file: UploadFile = File(...)) -> JSONResponse:
     bundle = _require_bundle()
-    raw = await file.read()
-    image = _read_upload_rgb(raw)
-
-    result = run_inference(bundle, image, use_tta=False)
+    image = _read_upload_rgb(await file.read())
+    result = run_inference(bundle, image)
     orig_w, orig_h = result.original_size
 
-    # 512x512 compact class-ID mask (0..3) and max-probability confidence map (0..255).
-    # Sending both lets the client apply opacity, class toggles, confidence threshold,
-    # dim-background, and live coverage counts at 60 FPS with zero round-trips.
-    mask_512_u8 = result.mask_512.astype(np.uint8)
-    max_prob_512 = np.max(result.probs_512, axis=0)
-    conf_512_u8 = np.clip(np.round(max_prob_512 * 255.0), 0, 255).astype(np.uint8)
+    mask_orig = resize_mask_nearest(result.mask_512, (orig_w, orig_h))
+    total_px = int(mask_orig.size)
+    classes = [
+        {
+            "id": cid,
+            "name": CLASS_NAMES[cid],
+            "color": CLASS_ACCENT[cid],
+            "pixels": (px := int(np.sum(mask_orig == cid))),
+            "percentage": round((px / total_px * 100.0) if total_px > 0 else 0.0, 2),
+        }
+        for cid in FOREGROUND_CLASS_IDS
+    ]
 
-    mask_b64 = _pil_to_b64_png(Image.fromarray(mask_512_u8, mode="L"))
-    conf_b64 = _pil_to_b64_png(Image.fromarray(conf_512_u8, mode="L"))
-
-    total_orig_pixels = int(result.mask_original.size)
-    classes_info = []
-    for cls_id in FOREGROUND_CLASS_IDS:
-        px_count = int(np.sum(result.mask_original == cls_id))
-        pct = (px_count / total_orig_pixels * 100.0) if total_orig_pixels > 0 else 0.0
-        classes_info.append(
-            {
-                "id": cls_id,
-                "name": CLASS_NAMES[cls_id],
-                "color": CLASS_ACCENT[cls_id],
-                "pixels": px_count,
-                "percentage": round(pct, 2),
-            }
-        )
-
+    conf_u8 = np.clip(np.round(np.max(result.probs_512, axis=0) * 255.0), 0, 255).astype(np.uint8)
     return JSONResponse(
         {
             "inference_ms": round(result.inference_ms, 1),
@@ -164,9 +127,9 @@ async def segment(file: UploadFile = File(...)) -> JSONResponse:
             "height": orig_h,
             "model_size": INPUT_SIZE,
             "device": str(result.device_used).upper(),
-            "classes": classes_info,
-            "mask_b64": mask_b64,
-            "conf_b64": conf_b64,
+            "classes": classes,
+            "mask_b64": _png_b64(result.mask_512.astype(np.uint8)),
+            "conf_b64": _png_b64(conf_u8),
         }
     )
 
@@ -186,51 +149,42 @@ async def gradcam(
 
     class_id = TARGET_CLASS_MAP[key]
     class_name = CLASS_NAMES[class_id]
-    raw = await file.read()
-    image = _read_upload_rgb(raw)
+    image = _read_upload_rgb(await file.read())
+    seg = run_inference(bundle, image)
 
-    # Run inference to get the predicted 512x512 mask and normalized input tensor.
-    seg_result = run_inference(bundle, image, use_tta=False)
-    input_tensor_cpu = seg_result.input_tensor
-    pred_mask_512 = seg_result.mask_512
-
-    if not np.any(pred_mask_512 == class_id):
+    if not np.any(seg.mask_512 == class_id):
         return JSONResponse(
             {
                 "has_pixels": False,
                 "target_class": key,
                 "class_id": class_id,
                 "class_name": class_name,
-                "target_layer": "model.dec1.double_conv[-2]",
+                "target_layer": TARGET_LAYER_NAME,
                 "heatmap_b64": None,
                 "message": f"No pixels predicted for {class_name} in this image.",
             }
         )
 
     try:
-        cam_res = generate_gradcam(
+        heatmap_512 = compute_gradcam_512(
             model=bundle.model,
             device=bundle.device,
-            input_tensor_cpu=input_tensor_cpu,
-            pred_mask_512=pred_mask_512,
-            original_image=image,
+            input_tensor_cpu=seg.input_tensor,
+            pred_mask_512=seg.mask_512,
             class_id=class_id,
-            alpha=0.5,
         )
     except GradCAMError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    heatmap_u8 = np.clip(np.round(cam_res.heatmap_512 * 255.0), 0, 255).astype(np.uint8)
-    heatmap_b64 = _pil_to_b64_png(Image.fromarray(heatmap_u8, mode="L"))
-
+    heatmap_u8 = np.clip(np.round(heatmap_512 * 255.0), 0, 255).astype(np.uint8)
     return JSONResponse(
         {
             "has_pixels": True,
             "target_class": key,
             "class_id": class_id,
             "class_name": class_name,
-            "target_layer": cam_res.target_layer_name,
-            "heatmap_b64": heatmap_b64,
+            "target_layer": TARGET_LAYER_NAME,
+            "heatmap_b64": _png_b64(heatmap_u8),
             "message": None,
         }
     )

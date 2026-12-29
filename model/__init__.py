@@ -1,26 +1,21 @@
-"""Model package for ResNet-50 + ASPP U-Net semantic segmentation."""
+"""Model package for ResNet-50 + ASPP U-Net."""
 
 from .architecture import (
     ASPP,
-    CLASS_COLORS,
-    CLASS_HEX,
     CLASS_NAMES,
-    CLASS_NAMES_WITH_BG,
     FOREGROUND_CLASS_IDS,
     IMAGENET_MEAN,
     IMAGENET_STD,
     INPUT_SIZE,
     NUM_CLASSES,
     DoubleConv,
-    ResNet34UNet,
     ResNet50ASPPUNet,
 )
-from .gradcam import GradCAMError, GradCAMResult, generate_gradcam
+from .gradcam import TARGET_LAYER_NAME, GradCAMError, compute_gradcam_512
 from .inference import (
     DEFAULT_CHECKPOINT_PATHS,
     CheckpointLoadError,
     ModelBundle,
-    apply_confidence_threshold,
     find_checkpoint,
     get_device,
     load_model,
@@ -29,26 +24,21 @@ from .inference import (
 
 __all__ = [
     "ASPP",
-    "CLASS_COLORS",
-    "CLASS_HEX",
     "CLASS_NAMES",
-    "CLASS_NAMES_WITH_BG",
     "DEFAULT_CHECKPOINT_PATHS",
     "FOREGROUND_CLASS_IDS",
     "IMAGENET_MEAN",
     "IMAGENET_STD",
     "INPUT_SIZE",
     "NUM_CLASSES",
+    "TARGET_LAYER_NAME",
     "CheckpointLoadError",
     "DoubleConv",
     "GradCAMError",
-    "GradCAMResult",
     "ModelBundle",
-    "ResNet34UNet",
     "ResNet50ASPPUNet",
-    "apply_confidence_threshold",
+    "compute_gradcam_512",
     "find_checkpoint",
-    "generate_gradcam",
     "get_device",
     "load_model",
     "run_inference",

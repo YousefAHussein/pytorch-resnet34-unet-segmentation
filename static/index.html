@@ -937,7 +937,7 @@
                 <input type="range" id="camBlendSlider" min="0.15" max="0.85" step="0.02" value="0.48" />
                 <span class="control-val" id="camBlendVal">0.48</span>
               </div>
-              <span class="cam-status" id="camStatus">model.dec1.double_conv[-2]</span>
+              <span class="cam-status" id="camStatus"></span>
             </div>
             <div class="cam-canvas-area">
               <div class="canvas-frame"><canvas id="gradcamCanvas"></canvas></div>
@@ -968,7 +968,6 @@
 
     const state = {
       file: null,
-      image: null,
       width: 0,
       height: 0,
       device: 'CPU',
@@ -980,22 +979,15 @@
       dimBg: false,
       splitEnabled: false,
       splitRatio: 0.5,
-      // Decoded base pixels at original resolution
-      origPixels: null,      // Uint8ClampedArray (W*H*4)
-      // 512x512 arrays returned from /api/segment
-      mask512: null,         // Uint8Array (512*512)
-      conf512: null,         // Uint8Array (512*512)
-      // Offscreen reusable canvases
+      origPixels: null,
       maskFullCanvas: document.createElement('canvas'),
       overlayFullCanvas: document.createElement('canvas'),
       origFullCanvas: document.createElement('canvas'),
-      // Upscaled mask/conf aligned to original size for crisp pixel-exact rendering
-      maskOrig: null,        // Uint8Array (W*H)
-      confOrig: null,        // Uint8Array (W*H)
-      // Grad-CAM state
+      maskOrig: null,
+      confOrig: null,
       camClass: 'person',
       camBlend: 0.48,
-      camCache: {},          // { person: Float32Array(512*512) | null, ... }
+      camCache: {},
       camDisplayedKey: null,
     };
 
@@ -1288,7 +1280,7 @@
         if (state.camCache[clsKey]) {
           state.camDisplayedKey = clsKey;
           statusEl.classList.remove('warn');
-          statusEl.textContent = `model.dec1.double_conv[-2] · ${clsKey}`;
+          statusEl.textContent = '';
         } else {
           statusEl.classList.add('warn');
           statusEl.textContent = `No ${clsKey} pixels detected`;
@@ -1329,7 +1321,7 @@
 
         if (state.camClass === clsKey) {
           statusEl.classList.remove('warn');
-          statusEl.textContent = `${data.target_layer} · ${data.class_name}`;
+          statusEl.textContent = '';
           renderGradcamCanvas();
         }
       } catch (err) {
@@ -1354,7 +1346,6 @@
 
       try {
         const img = await loadLocalImage(file);
-        state.image = img;
         state.width = img.naturalWidth;
         state.height = img.naturalHeight;
 
@@ -1378,8 +1369,6 @@
           decodeBase64ImageToGray(data.conf_b64),
         ]);
 
-        state.mask512 = maskGray.data;
-        state.conf512 = confGray.data;
         state.maskOrig = resizeGrayNearest(maskGray.data, maskGray.width, maskGray.height, state.width, state.height);
         state.confOrig = resizeGrayNearest(confGray.data, confGray.width, confGray.height, state.width, state.height);
         state.inferenceMs = data.inference_ms;
