@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Segmentation Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='7' fill='%23111418' stroke='%23323845' stroke-width='1.5'/%3E%3Crect x='6' y='6' width='12' height='12' rx='3' fill='%23F43F5E'/%3E%3Crect x='14' y='10' width='12' height='12' rx='3' fill='%2338BDF8' fill-opacity='0.92'/%3E%3Crect x='9' y='15' width='12' height='11' rx='3' fill='%2310B981' fill-opacity='0.92'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -69,20 +70,11 @@
     }
 
     .brand-mark {
-      width: 18px;
-      height: 18px;
-      border-radius: 4px;
-      border: 1px solid var(--border-strong);
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      grid-template-rows: 1fr 1fr;
-      overflow: hidden;
+      width: 20px;
+      height: 20px;
+      display: block;
       flex-shrink: 0;
     }
-    .brand-mark span:nth-child(1) { background: var(--person); }
-    .brand-mark span:nth-child(2) { background: var(--car); }
-    .brand-mark span:nth-child(3) { background: var(--motorbike); }
-    .brand-mark span:nth-child(4) { background: #1F242D; }
 
     .topbar-title {
       font-size: 14px;
@@ -770,7 +762,12 @@
   <div class="app">
     <header class="topbar">
       <div class="topbar-left">
-        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <svg class="brand-mark" viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
+          <rect x="1" y="1" width="30" height="30" rx="7" fill="#111418" stroke="#323845" stroke-width="1.5" />
+          <rect x="6" y="6" width="12" height="12" rx="3" fill="#F43F5E" />
+          <rect x="14" y="10" width="12" height="12" rx="3" fill="#38BDF8" fill-opacity="0.92" />
+          <rect x="9" y="15" width="12" height="11" rx="3" fill="#10B981" fill-opacity="0.92" />
+        </svg>
         <span class="topbar-title">Segmentation Studio</span>
       </div>
       <div class="topbar-meta" id="topbarMeta">ResNet-50 + ASPP · 512×512 · Loading...</div>
