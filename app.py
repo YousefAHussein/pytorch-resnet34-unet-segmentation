@@ -16,10 +16,8 @@ from PIL import Image, UnidentifiedImageError
 from model.architecture import (
     CLASS_HEX,
     CLASS_NAMES,
-    CLASS_NAMES_WITH_BG,
     FOREGROUND_CLASS_IDS,
     INPUT_SIZE,
-    VALIDATION_METRICS,
 )
 from model.gradcam import GradCAMError, generate_gradcam
 from model.inference import (
@@ -40,7 +38,6 @@ from utils.visualization import (
     pil_to_png_bytes,
 )
 
-REPO_URL = "https://github.com/YousefAHussein/pytorch-resnet34-unet-segmentation"
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 LOGO_PATH = ASSETS_DIR / "logo.png"
 
@@ -100,24 +97,36 @@ def _inject_custom_css() -> None:
 
         .block-container {
             max-width: 1320px;
-            padding-top: 1.5rem;
-            padding-bottom: 3rem;
+            padding-top: 1.0rem;
+            padding-bottom: 2.25rem;
         }
 
         /* Header bar */
         .studio-header {
+            position: relative;
+            overflow: hidden;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: 1rem;
-            padding: 1rem 1.35rem;
-            margin-bottom: 1.5rem;
-            background: rgba(13, 21, 40, 0.82);
+            padding: 0.78rem 1.25rem;
+            margin-bottom: 0.95rem;
+            background: rgba(13, 21, 40, 0.84);
             border: 1px solid var(--border-subtle);
-            border-radius: 16px;
-            backdrop-filter: blur(12px);
+            border-radius: 14px;
+            backdrop-filter: blur(14px);
             box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+        }
+
+        .studio-header::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, rgba(56, 189, 248, 0.9), rgba(59, 130, 246, 0.85), rgba(52, 211, 153, 0.55));
         }
 
         .brand-group {
@@ -199,43 +208,6 @@ def _inject_custom_css() -> None:
         .dot.amber { background: #F59E0B; box-shadow: 0 0 8px #F59E0B; }
         .dot.cyan  { background: #38BDF8; box-shadow: 0 0 8px #38BDF8; }
 
-        /* Hero section */
-        .hero-card {
-            padding: 1.85rem 2rem;
-            border-radius: 18px;
-            background: linear-gradient(135deg, rgba(17, 28, 52, 0.92), rgba(10, 17, 34, 0.95));
-            border: 1px solid var(--border-subtle);
-            margin-bottom: 1.25rem;
-            box-shadow: 0 16px 38px rgba(0, 0, 0, 0.25);
-        }
-
-        .hero-eyebrow {
-            display: inline-block;
-            font-size: 0.72rem;
-            font-weight: 700;
-            letter-spacing: 0.14em;
-            text-transform: uppercase;
-            color: var(--accent-cyan);
-            margin-bottom: 0.55rem;
-        }
-
-        .hero-heading {
-            font-size: 2rem;
-            font-weight: 800;
-            letter-spacing: -0.025em;
-            color: #F8FAFC;
-            margin: 0 0 0.55rem 0;
-            line-height: 1.18;
-        }
-
-        .hero-copy {
-            font-size: 0.96rem;
-            color: var(--text-secondary);
-            max-width: 780px;
-            line-height: 1.62;
-            margin: 0;
-        }
-
         /* Section headers */
         .section-heading {
             display: flex;
@@ -243,8 +215,8 @@ def _inject_custom_css() -> None:
             justify-content: space-between;
             flex-wrap: wrap;
             gap: 0.5rem;
-            margin: 2rem 0 0.9rem 0;
-            padding-bottom: 0.55rem;
+            margin: 1.15rem 0 0.7rem 0;
+            padding-bottom: 0.48rem;
             border-bottom: 1px solid var(--border-subtle);
         }
 
@@ -363,77 +335,6 @@ def _inject_custom_css() -> None:
             font-family: 'JetBrains Mono', monospace;
         }
 
-        /* Validation metric cards */
-        .metric-card {
-            background: var(--bg-card);
-            border: 1px solid var(--border-subtle);
-            border-radius: 14px;
-            padding: 1.2rem 1.3rem;
-            text-align: left;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .metric-card::before {
-            content: "";
-            position: absolute;
-            top: 0; left: 0; right: 0;
-            height: 2px;
-            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue));
-            opacity: 0.85;
-        }
-
-        .metric-label {
-            font-size: 0.76rem;
-            font-weight: 600;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: var(--text-secondary);
-            margin-bottom: 0.4rem;
-        }
-
-        .metric-value {
-            font-size: 1.85rem;
-            font-weight: 800;
-            color: #F8FAFC;
-            font-family: 'JetBrains Mono', monospace;
-            line-height: 1.1;
-        }
-
-        .metric-note {
-            font-size: 0.76rem;
-            color: var(--text-muted);
-            margin-top: 0.38rem;
-        }
-
-        /* Per-class table */
-        .spec-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 0.75rem;
-        }
-
-        .spec-item {
-            background: rgba(13, 21, 40, 0.82);
-            border: 1px solid var(--border-subtle);
-            border-radius: 12px;
-            padding: 0.85rem 1rem;
-        }
-
-        .spec-key {
-            font-size: 0.7rem;
-            text-transform: uppercase;
-            letter-spacing: 0.1em;
-            color: var(--text-muted);
-            margin-bottom: 0.25rem;
-        }
-
-        .spec-val {
-            font-size: 0.92rem;
-            font-weight: 600;
-            color: #F1F5F9;
-        }
-
         /* Buttons */
         div.stButton > button[kind="primary"] {
             background: linear-gradient(90deg, #0284C7, #2563EB);
@@ -467,6 +368,14 @@ def _inject_custom_css() -> None:
             color: #FFFFFF;
         }
 
+        /* Prevent toggle/checkbox labels from wrapping mid-word */
+        [data-testid="stToggle"] label,
+        [data-testid="stToggle"] label p,
+        [data-testid="stCheckbox"] label,
+        [data-testid="stCheckbox"] label p {
+            white-space: nowrap;
+        }
+
         /* Images inside workspace */
         [data-testid="stImage"] img {
             border-radius: 12px;
@@ -477,8 +386,21 @@ def _inject_custom_css() -> None:
         [data-testid="stFileUploaderDropzone"] {
             background: rgba(13, 21, 40, 0.72);
             border: 1px dashed rgba(56, 189, 248, 0.42);
-            border-radius: 14px;
-            padding: 1.2rem;
+            border-radius: 12px;
+            padding: 0.55rem 0.95rem;
+            min-height: 3.1rem;
+        }
+
+        .upload-meta {
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+            margin: 0.15rem 0 0.2rem 0.15rem;
+        }
+
+        .upload-action-btn div.stButton > button[kind="primary"],
+        div.stButton > button[kind="primary"] {
+            min-height: 3.1rem;
         }
 
         .empty-state {
@@ -490,24 +412,6 @@ def _inject_custom_css() -> None:
             color: var(--text-secondary);
         }
 
-        .repo-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.4rem;
-            margin-top: 0.9rem;
-            padding: 0.5rem 1rem;
-            border-radius: 10px;
-            background: rgba(56, 189, 248, 0.1);
-            border: 1px solid rgba(56, 189, 248, 0.35);
-            color: #7DD3FC !important;
-            text-decoration: none !important;
-            font-size: 0.85rem;
-            font-weight: 600;
-        }
-
-        .repo-link:hover {
-            background: rgba(56, 189, 248, 0.18);
-        }
         </style>
         """,
         unsafe_allow_html=True,
@@ -629,29 +533,13 @@ def main() -> None:
     elif load_error is not None:
         st.error(f"Checkpoint loading error: {load_error}")
 
-    # --- HERO SECTION ---
-    st.markdown(
-        """
-        <div class="hero-card">
-            <span class="hero-eyebrow">Computer Vision Showcase</span>
-            <h1 class="hero-heading">Pixel-level scene understanding with ResNet-50 + ASPP U-Net.</h1>
-            <p class="hero-copy">
-                Semantic segmentation classifies every pixel in an image into a semantic category.
-                Upload a street, vehicle, or portrait photograph to run inference with a trained PyTorch
-                <strong>ResNet-50 + ASPP U-Net</strong> model detecting <strong>Person</strong>, <strong>Car</strong>,
-                and <strong>Motorbike</strong> regions against the background, then inspect the model's
-                focus using gradient-based <strong>Grad-CAM</strong>.
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    upload_col, action_col = st.columns([3, 1.2], gap="medium")
+    # --- COMPACT UPLOAD + RUN BAR ---
+    upload_col, action_col = st.columns([3.4, 1.0], gap="medium", vertical_alignment="center")
     with upload_col:
         uploaded_file = st.file_uploader(
             "Upload an image (JPG, JPEG, or PNG)",
             type=["jpg", "jpeg", "png"],
+            label_visibility="collapsed",
             help="Images are converted to RGB and resized to 512×512 with ImageNet normalization before inference.",
         )
 
@@ -669,18 +557,24 @@ def main() -> None:
             uploaded_image = None
 
     with action_col:
-        st.markdown("<div style='height: 1.65rem;'></div>", unsafe_allow_html=True)
         run_clicked = st.button(
             "Run Segmentation",
             type="primary",
             use_container_width=True,
             disabled=(uploaded_image is None or bundle is None),
         )
-        if uploaded_image is not None:
-            w, h = uploaded_image.size
-            st.caption(f"Loaded RGB image: {w} × {h} px")
-        elif bundle is not None:
-            st.caption(f"Checkpoint: `{bundle.checkpoint_path.name}`")
+
+    if uploaded_image is not None:
+        w, h = uploaded_image.size
+        st.markdown(
+            f'<div class="upload-meta">Loaded RGB image: {w} × {h} px · {uploaded_file.name}</div>',
+            unsafe_allow_html=True,
+        )
+    elif bundle is not None:
+        st.markdown(
+            f'<div class="upload-meta">Drop a JPG, JPEG, or PNG above · Checkpoint: {bundle.checkpoint_path.name}</div>',
+            unsafe_allow_html=True,
+        )
 
     if run_clicked and uploaded_image is not None and bundle is not None:
         current_tta = bool(st.session_state.get("use_hflip_tta", False))
@@ -734,7 +628,7 @@ def main() -> None:
             )
     else:
         # Controls bar
-        ctrl1, ctrl2, ctrl3, ctrl4 = st.columns([1.25, 1.0, 1.0, 1.25], gap="medium")
+        ctrl1, ctrl2, ctrl3, ctrl4 = st.columns([1.2, 0.9, 0.9, 1.5], gap="medium")
         with ctrl1:
             view_mode = st.radio(
                 "Visualization Mode",
@@ -759,7 +653,7 @@ def main() -> None:
                 help="Pixels predicted as foreground with winning probability below this threshold fall back to Background.",
             )
         with ctrl4:
-            opt_a, opt_b, opt_c = st.columns(3)
+            opt_a, opt_b, opt_c = st.columns([0.95, 1.05, 1.15], gap="small")
             with opt_a:
                 dim_background = st.toggle("Dim BG", value=False)
             with opt_b:
@@ -783,10 +677,10 @@ def main() -> None:
         )
         active_mask_original = resize_mask_nearest(active_mask_512, uploaded_image.size)
 
-        # Show / hide individual classes
-        cls_cols = st.columns(4)
-        visible_classes: list[int] = []
-        for idx, cls_id in enumerate([0, 1, 2, 3]):
+        # Show / hide individual foreground classes
+        cls_cols = st.columns(3)
+        visible_classes: list[int] = [0]
+        for idx, cls_id in enumerate(FOREGROUND_CLASS_IDS):
             with cls_cols[idx]:
                 if st.checkbox(CLASS_NAMES[cls_id], value=True, key=f"vis_cls_{cls_id}"):
                     visible_classes.append(cls_id)
@@ -957,110 +851,6 @@ def main() -> None:
                         unsafe_allow_html=True,
                     )
                     st.image(active_cam.overlay_image, use_container_width=True)
-
-    # --- MODEL PERFORMANCE (VALIDATION SET) ---
-    _render_section_header(
-        "Model Performance",
-        "PASCAL VOC 2012 Validation Set · 545 Images",
-    )
-    st.caption(
-        "These metrics are **offline validation-set results** recorded at the best checkpoint "
-        f"(epoch {VALIDATION_METRICS['best_epoch']} of {VALIDATION_METRICS['total_epochs']}, Single-Pass; "
-        f"H-Flip TTA FG mIoU: **{VALIDATION_METRICS['tta']['fg_miou']*100:.2f}%**) — "  # type: ignore[index]
-        "**not** accuracy for the currently uploaded image."
-    )
-
-    m1, m2, m3 = st.columns(3, gap="medium")
-    with m1:
-        st.markdown(
-            f"""
-            <div class="metric-card">
-                <div class="metric-label">Foreground Mean IoU</div>
-                <div class="metric-value">{VALIDATION_METRICS['fg_miou']*100:.2f}%</div>
-                <div class="metric-note">Mean of Person, Car, and Motorbike IoU</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with m2:
-        st.markdown(
-            f"""
-            <div class="metric-card">
-                <div class="metric-label">Foreground Dice</div>
-                <div class="metric-value">{VALIDATION_METRICS['fg_dice']*100:.2f}%</div>
-                <div class="metric-note">Mean foreground F1 / Dice score</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with m3:
-        st.markdown(
-            f"""
-            <div class="metric-card">
-                <div class="metric-label">Pixel Accuracy</div>
-                <div class="metric-value">{VALIDATION_METRICS['pixel_accuracy']*100:.2f}%</div>
-                <div class="metric-note">All valid pixels across 545 val images</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-    st.markdown("<div style='height:0.9rem;'></div>", unsafe_allow_html=True)
-    pc_cols = st.columns(3, gap="medium")
-    per_class = VALIDATION_METRICS["per_class"]
-    for col, cls_id in zip(pc_cols, FOREGROUND_CLASS_IDS):
-        name = CLASS_NAMES[cls_id]
-        hex_color = CLASS_HEX[cls_id]
-        cls_metrics = per_class[name]  # type: ignore[index]
-        iou_pct = cls_metrics["iou"] * 100
-        dice_pct = cls_metrics["dice"] * 100
-        with col:
-            st.markdown(
-                f"""
-                <div class="studio-card">
-                    <div class="coverage-name" style="margin-bottom:0.75rem;">
-                        <span class="legend-swatch" style="background:{hex_color};"></span>{name} (Validation)
-                    </div>
-                    <div style="display:flex; justify-content:space-between; margin-bottom:0.35rem;">
-                        <span style="color:#94A3B8; font-size:0.84rem;">IoU</span>
-                        <span style="font-family:'JetBrains Mono',monospace; font-weight:700; color:#F8FAFC;">{iou_pct:.2f}%</span>
-                    </div>
-                    <div class="progress-track">
-                        <div class="progress-fill" style="width:{iou_pct:.2f}%; background:{hex_color};"></div>
-                    </div>
-                    <div style="display:flex; justify-content:space-between; margin:0.55rem 0 0.35rem 0;">
-                        <span style="color:#94A3B8; font-size:0.84rem;">Dice</span>
-                        <span style="font-family:'JetBrains Mono',monospace; font-weight:700; color:#F8FAFC;">{dice_pct:.2f}%</span>
-                    </div>
-                    <div class="progress-track">
-                        <div class="progress-fill" style="width:{dice_pct:.2f}%; background:{hex_color}; opacity:0.75;"></div>
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-    # --- ABOUT THE PROJECT ---
-    _render_section_header("About the Project", "Architecture & Configuration")
-    st.markdown(
-        f"""
-        <div class="spec-grid">
-            <div class="spec-item"><div class="spec-key">Architecture</div><div class="spec-val">ResNet-50 + ASPP U-Net</div></div>
-            <div class="spec-item"><div class="spec-key">Framework</div><div class="spec-val">PyTorch</div></div>
-            <div class="spec-item"><div class="spec-key">Dataset</div><div class="spec-val">VOC 2012 + SBD (trainaug)</div></div>
-            <div class="spec-item"><div class="spec-key">Input Resolution</div><div class="spec-val">512 × 512</div></div>
-            <div class="spec-item"><div class="spec-key">Training Epochs</div><div class="spec-val">45 (best: epoch 35)</div></div>
-            <div class="spec-item"><div class="spec-key">Encoder</div><div class="spec-val">Pretrained ResNet-50 + ASPP</div></div>
-            <div class="spec-item"><div class="spec-key">Decoder</div><div class="spec-val">Bilinear U-Net Decoder</div></div>
-            <div class="spec-item"><div class="spec-key">Classes</div><div class="spec-val">{", ".join(CLASS_NAMES_WITH_BG)}</div></div>
-        </div>
-        <a class="repo-link" href="{REPO_URL}" target="_blank" rel="noopener noreferrer">
-            View Source on GitHub →
-        </a>
-        """,
-        unsafe_allow_html=True,
-    )
-
 
 if __name__ == "__main__":
     main()
